@@ -1,0 +1,8 @@
+{
+  "url": "https://fmm.univ-lille.fr/4x4x5.html",
+  "utc": "2026-12-27T17:40:12.537415+00:00",
+  "extract": [
+    "Description of fast matrix multiplication algorithm: ⟨4×4×5:61⟩",
+    "The algorithm ⟨4×4×5:61⟩ is taken from: Alexander Novikov, Ngân Vũ, Marvin Eisenberger, Emilien Dupont, Po-Sen Huang, Adam Zsolt Wagner, Sergey Shirobokov, Borislav Kozlovskii, Francisco J. R. Ruiz, Abbas Mehrabian, M. Pawan Kumar, Abigail See, Swarat Chaudhuri, George Holland, Alex Davies, Sebastian Nowozin, Pushmeet Kohli, and Matej Balog. AlphaEvolve: A coding agent for scientific and algorithmic discovery. Technical report, Google DeepMind, May 2025. [ .pdf ] [ arXiv ]"
+  ]
+}

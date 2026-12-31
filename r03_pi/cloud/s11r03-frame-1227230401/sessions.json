@@ -1,0 +1,23 @@
+{
+  "name": "s11r03-frame-1227230401",
+  "account": "20108",
+  "before": {
+    "20118": 1,
+    "20108": 2,
+    "0780": 3
+  },
+  "keep": false,
+  "timeout": 780,
+  "device": "CPU",
+  "high_mem": false,
+  "assigned": true,
+  "exit": 0,
+  "terminated": true,
+  "after": {
+    "20118": 2,
+    "20108": 2,
+    "0780": 3
+  },
+  "session_named_after": false,
+  "unrecognized_new_on_account": 0
+}

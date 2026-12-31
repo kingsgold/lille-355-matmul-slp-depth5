@@ -1,0 +1,6 @@
+name = "s11obstruction"
+version = "0.1.0"
+defaultTargets = ["Barrier"]
+
+[[lean_lib]]
+name = "Barrier"

@@ -1,0 +1,30 @@
+{
+  "metadata": {
+    "title": "Lille <3,5,5> Matrix Multiplication: 58-Mult, 208-Add/Sub, Depth-5/5/5 Integer SLP and Tight Output Lower Bound",
+    "upload_type": "software",
+    "publication_date": "2026-12-31",
+    "creators": [
+      {
+        "name": "Li, Zining",
+        "affiliation": "Independent Researcher"
+      }
+    ],
+    "description": "Audited bilinear decomposition and low-depth SLP results for `<3,5,5>` matrix multiplication (`r03_pi`, `r07_codex`): - **58 multiplications, 208 additions/subtractions, layered additive depth `5 / 5 / 5`** (full-path additive depth 9, integer `gamma = 107`, verified on 5,625 coefficients and 375 matrix-unit pairs, 31/31 negative controls). - **Fixed-`W` output-layer tight lower bound**: treating the 58 products as independent inputs, the output map requires at least `95` binary add/sub gates, and at exactly `95` gates depth at least `5` (both achieved). - Includes `r03_pi` `F_2` flip-component barrier (5,184 states, min exit 5 terms) and rational `gamma` reduction. Limitations: Global optimality of 208 total add/sub gates is not proved; lower depths with extra output-layer gates are not excluded; no runtime speedup benchmark claimed.",
+    "access_right": "open",
+    "license": "mit-license",
+    "keywords": [
+      "matrix multiplication",
+      "tensor rank",
+      "straight-line program",
+      "circuit depth"
+    ],
+    "version": "1.0.0",
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/kingsgold/lille-355-matmul-slp-depth5",
+        "relation": "isSupplementTo",
+        "scheme": "url"
+      }
+    ]
+  }
+}

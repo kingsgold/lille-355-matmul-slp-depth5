@@ -1,0 +1,88 @@
+{
+  "slug": "s11-lille-355-matmul-slp",
+  "batch": 3,
+  "action": "NEW_REPO",
+  "repo": "kingsgold/lille-355-matmul-slp-depth5",
+  "version": "1.0.0",
+  "author": "Zining Li",
+  "source_audits": [
+    {
+      "file": "audit_r03_pi.json",
+      "passed": true,
+      "info": "PASS"
+    },
+    {
+      "file": "audit_r07_codex.json",
+      "passed": true,
+      "info": "PASS"
+    }
+  ],
+  "source_audits_passed": true,
+  "all_passed": true,
+  "copied_files": 258,
+  "skipped_count": 51,
+  "skipped_sample": [
+    [
+      "r03_pi/PLAN.md",
+      "privacy:host_r730xd,tool_r730xd_slot"
+    ],
+    [
+      "r03_pi/README.md",
+      "privacy:host_r730xd,tool_colab_wrap,tool_r730xd_slot"
+    ],
+    [
+      "r03_pi/STATUS.md",
+      "excluded_name"
+    ],
+    [
+      "r03_pi/experiments.md",
+      "excluded_name"
+    ],
+    [
+      "r03_pi/preflight.py",
+      "privacy:tool_colab_wrap"
+    ],
+    [
+      "r03_pi/ship.py",
+      "privacy:tool_colab_wrap"
+    ],
+    [
+      "r03_pi/cloud/kg-audit-1227193644906777/transport.log",
+      "excluded_ext:.log"
+    ],
+    [
+      "r03_pi/cloud/kg-audit-1227201019321751/transport.log",
+      "excluded_ext:.log"
+    ],
+    [
+      "r03_pi/cloud/kg-smooth-1227232128540211/transport.log",
+      "excluded_ext:.log"
+    ],
+    [
+      "r03_pi/cloud/kg-smooth-1227232128540211/out/s11-matmul-rank-pi.log",
+      "excluded_ext:.log"
+    ],
+    [
+      "r03_pi/cloud/kg-smooth-1227232128540211/out/bounds/9.row.data.txt",
+      "oversize:3208873"
+    ],
+    [
+      "r03_pi/cloud/kg-smooth-1227232128540211/out/bounds/commands.log",
+      "excluded_ext:.log"
+    ]
+  ],
+  "py_syntax_errors": [],
+  "json_errors": [],
+  "scan": {
+    "file_count": 261,
+    "total_bytes": 3476307,
+    "lean_files": 1,
+    "privacy_hits": [],
+    "binary_hits": [],
+    "lean_hits": []
+  },
+  "replay": {
+    "status": "SYNTAX_AND_JSON_PASS",
+    "detail": "py_checked=80 err=0, json_checked=78 err=0; upstream cold audit receipts all_passed=True."
+  }
+}

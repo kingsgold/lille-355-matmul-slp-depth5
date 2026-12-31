@@ -1,0 +1,19 @@
+{
+  "name": "s11r03-trial-1227183904",
+  "account": "20108",
+  "before": {
+    "20118": 1,
+    "20108": 2,
+    "0780": 1
+  },
+  "keep": false,
+  "timeout": 480,
+  "exit": 0,
+  "after": {
+    "20118": 1,
+    "20108": 2,
+    "0780": 1
+  },
+  "session_named_after": false,
+  "unrecognized_new_on_account": 1
+}

@@ -1,0 +1,13 @@
+{
+  "url": "https://raw.githubusercontent.com/dronperminov/FastMatrixMultiplication/HEAD/docs/ranks.md",
+  "utc": "2026-12-27T17:40:15.706165+00:00",
+  "extract": [
+    "# Rank comparison",
+    "|   Format   | `ZT` rank | `Z` rank | `Q` rank |        ω        |",
+    "|  `3x4x5`   |    47     |    47    |    47    |   2.821072489   |",
+    "|  `3x5x5`   |    58     |    58    |    58    |   2.821392604   |",
+    "|  `4x4x5`   |    61     |    61    |    61    |   2.814364818   |",
+    "|  `4x5x5`   |    76     |    76    |    76    |   2.821220388   |",
+    "## Coefficient set status"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "s11r03-audit-1227230114",
+  "account": "0780",
+  "before": {
+    "20118": 1,
+    "20108": 1,
+    "0780": 2
+  },
+  "keep": false,
+  "timeout": 780,
+  "device": "CPU",
+  "high_mem": false,
+  "assigned": true,
+  "exit": 0,
+  "terminated": true,
+  "after": {
+    "20118": 1,
+    "20108": 2,
+    "0780": 3
+  },
+  "session_named_after": false,
+  "unrecognized_new_on_account": 1
+}
