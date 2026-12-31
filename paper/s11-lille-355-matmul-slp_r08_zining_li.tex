@@ -1,0 +1,398 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\emergencystretch}{1.5em}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+
+\title{A Depth-5, 208-Addition Integer Straight-Line Program for $\langle 3, 5, 5 \rangle$ Matrix Multiplication and Tight Fixed-Output Lower Bounds}
+\author{Zining Li\\Independent Researcher}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present an exact integer signed binary straight-line program (SLP) for non-commutative $\langle 3, 5, 5 \rangle$ matrix multiplication that uses 58 bilinear multiplications, 208 additions and subtractions ($48 + 65 + 95$ across input matrices $A$, $B$, and output matrix $C$), maximum per-layer addition depth 5 ($5 / 5 / 5$), and full-path addition depth 9 (10 if bilinear multiplications count as a layer). Its entrywise amplification constant is $\gamma = 107$ with denominator $D = 1$. Starting from the 58-term integer decomposition of Sedoglavic and Smirnov, a 5-term cross-block move and two disjoint integer flips yield the 58 bilinear terms; a 10-register local rewrite in the output layer moves a cancelling intermediate sum past output 4, dropping the output-layer depth from 6 to 5 without altering the 208-gate count or any of the 15 output arrival times. For the resulting fixed output matrix $W \in \{-1, 0, 1\}^{58 \times 15}$ over 58 independent product inputs, we prove by transposition, graph cycle elimination, and exhaustive verification of 50 finite vector-relation tables (186,250 coefficient vectors) that every signed binary SLP requires at least 95 additions, and that every 95-addition SLP has depth at least 5. Unrolled binary-tree capacity bounds give full-path floors of 7 for the fixed 58 terms and 8 for the scheduled input layers. Two companion rational scalings of the reversed baseline achieve $\gamma = 63$ at $D = 2$ and $\gamma = 61$ at $D = 6$ without SLP addition-count claims. This package contains zero Lean files; all claims are checked by standalone Python and C++17 verifiers with 34/34 destructive negative controls rejected. Global optimality of 208 total additions, output depth below 5 with at least 96 output gates, existence of a 57-multiplication scheme, and hardware wall-clock speedups remain open.
+\end{abstract}
+
+\section{Introduction and Scope Boundaries}
+
+Fast bilinear matrix multiplication splits total arithmetic cost between bilinear multiplications and linear pre- and post-additions \cite{strassen1969,burgisser1997}. For small shapes, reinforcement learning \cite{fawzi2022}, flip graphs \cite{kauers2023,arai2024}, symmetry-constrained flip graphs \cite{moosbauer2025}, and evolutionary coding search \cite{novikov2025} have lowered multiplication counts. Once a decomposition is fixed, the linear layers dominate practical arithmetic overhead, critical-path latency, and rounding error growth \cite{ballard2016,beniamini2019,karstadt2020,dumas2024}.
+
+This note treats the $\langle 3, 5, 5 \rangle$ matrix product $C = AB$, where $A \in R^{3 \times 5}$, $B \in R^{5 \times 5}$, and $C \in R^{3 \times 5}$. The schoolbook algorithm takes 75 multiplications and 60 additions. Sedoglavic and Smirnov \cite{sedoglavic2021} established a 58-multiplication integer decomposition distributed in the Lille catalogue \cite{sedoglavic_catalog}. Applying shared-subexpression compilation and local output scheduling lowers its signed binary addition count from 357 unshared additions to 208 shared additions at layered depth 5.
+
+We separate proved results from open questions:
+\begin{itemize}
+  \item \textbf{Proved.} Exact tensor correctness of all seven witnesses across 5,625 entries (plus execution on all 375 matrix-unit pairs for the five integer SLPs); exact two-step integer lineage and 10-register rewrite; tight fixed-$W$ lower bounds ($\ge 95$ additions, and depth $\ge 5$ at 95 additions); binary-tree capacity floors (7 for fixed terms, 8 for scheduled inputs); and rejection of 34 destructive negative controls.
+  \item \textbf{Open and not claimed.} Optimality of 208 total additions across all three layers; whether depth 4 is reachable for the same $W$ using 96 or more output additions; whether full-path depth 8 or 7 is reachable by redesigning the $U$ and $V$ layers; existence of a 57-multiplication $\langle 3, 5, 5 \rangle$ decomposition over any ring; hardware timing improvements; and Lean formalization (zero Lean files are shipped).
+\end{itemize}
+
+The bilinear tensor identity follows Brent's formulation \cite{brent1970}. Error amplification follows the max-norm entrywise factor metric of Bini and Lotti \cite{bini1980}. Output-layer transposition applies Tellegen's principle \cite{bostan2003}, and shared-subexpression minimization follows the signed cancellation model used in straight-line circuit synthesis \cite{boyar2010}.
+
+\section{Representation, Cost Model, and Stability Metric}
+
+Each decomposition in the accompanying archive uses the ASCII \texttt{brent-v1} format for shape $(m, n, p) = (3, 5, 5)$ and rank $r = 58$. Matrices $A$, $B$, and $C$ are flattened in row-major order into vectors of lengths 15, 25, and 15. Line $t \in \{1, \dots, 58\}$ stores three nonzero factor vectors $(u_t, v_t, w_t) \in R^{15} \times R^{25} \times R^{15}$. The decomposition represents the matrix-multiplication tensor if and only if
+\begin{equation}
+  \sum_{t=1}^{58} (u_t)_a (v_t)_b (w_t)_c = \mathbf{1}[j = h \;\land\; c = 5i + k]
+\end{equation}
+for all $a = 5i + j \in \{0, \dots, 14\}$, $b = 5h + k \in \{0, \dots, 24\}$, and $c \in \{0, \dots, 14\}$. That gives $15 \times 25 \times 15 = 5{,}625$ exact polynomial identities and $15 \times 25 = 375$ matrix-unit pairs $(E_{ij}, E_{hk})$.
+
+\paragraph{Signed binary SLP cost.}
+An integer SLP specifies three directed acyclic graphs computing $U : A \mapsto (u_t^\top A)_{t=1}^{58}$, $V : B \mapsto (v_t^\top B)_{t=1}^{58}$, and $W : p \mapsto \sum_{t=1}^{58} p_t w_t$, connected by 58 elementwise multiplications $p_t = (u_t^\top A)(v_t^\top B)$. Within a stage of $n$ inputs, registers $1, \dots, n$ hold the inputs, and instruction $j$ stores $\operatorname{sgn}(\alpha) r_{|\alpha|} + \operatorname{sgn}(\beta) r_{|\beta|}$ into register $n + j$ for nonzero integer references $\alpha, \beta$ with $|\alpha|, |\beta| < n + j$. Each instruction costs 1 addition/subtraction. Copying, sign negation, and output permutation cost 0; shifts and constant multiplications are forbidden. Dead gates are rejected.
+
+\paragraph{Depth conventions.}
+We track two addition-depth metrics. In \emph{layered depth}, every stage starts at depth 0, and each gate has depth $1 + \max(d(|\alpha|), d(|\beta|))$. The \emph{maximum layer depth} is $\max(d_U, d_V, d_W)$. In \emph{full-path addition depth}, inputs $A$ and $B$ start at time 0, product $p_t$ arrives at time $\max(t_U(t), t_V(t))$ (multiplications carry zero addition delay), and output $c$ finishes at time $t_W(c)$. Counting bilinear multiplication as a unit-delay layer adds 1 to every full-path arrival time. Both forward and backward longest-path checks must agree on every stage.
+
+\paragraph{Denominator and amplification.}
+Let $D$ be the least common multiple of all reduced denominators across all entries of $(u_t, v_t, w_t)$. Clearing $D$ on each factor yields integer residuals scaled by $D^3$. For each output coordinate $c \in \{1, \dots, 15\}$, define its entrywise amplification constant
+\begin{equation}
+  \gamma_c = \sum_{t=1}^{58} \|u_t\|_1 \|v_t\|_1 |(w_t)_c|, \qquad \gamma = \max_{1 \le c \le 15} \gamma_c.
+\end{equation}
+Our verifiers recompute $\gamma_c$ both by summing $|(u_t)_a (v_t)_b (w_t)_c|$ over all triples $(a, b, c)$ and by clearing denominators to evaluate $\ell_1$ input norms separately.
+
+\section{Witness Progression and Local Output Rewrite}
+
+Table~\ref{tab:witnesses} summarizes all seven verified witnesses in the release archive. The baseline \texttt{lille} is the Sedoglavic--Smirnov integer scheme \cite{sedoglavic2021,sedoglavic_catalog} with entries in $\{-1, 0, 1\}$ and 488 total nonzeros ($159 + 168 + 161$), which takes $101 + 110 + 146 = 357$ additions without sharing. Compiled into a signed binary SLP, it uses 211 additions at layered depths $7 / 6 / 6$ and full-path depth 12.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Summary of the seven verified 58-multiplication $\langle 3, 5, 5 \rangle$ witnesses. Entries ``n/a'' mark rational schemes for which no SLP addition program is claimed.}
+  \label{tab:witnesses}
+  \small
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    Witness & $U / V / W$ adds & Total & Layer depths & Max layer & Full path & $D$ & $\gamma$ \\
+    \midrule
+    \texttt{lille} & 48 / 69 / 94 & 211 & 7 / 6 / 6 & 7 & 12 & 1 & 107 \\
+    \texttt{p52\_Z\_210} & 48 / 67 / 95 & 210 & 7 / 5 / 6 & 7 & 12 & 1 & 107 \\
+    \texttt{slp\_208\_depth9} & 48 / 65 / 95 & 208 & 6 / 6 / 9 & 9 & 12 & 1 & 107 \\
+    \texttt{slp\_208\_depth6} & 48 / 65 / 95 & 208 & 5 / 5 / 6 & 6 & 9 & 1 & 107 \\
+    \texttt{slp\_208\_depth5} & 48 / 65 / 95 & 208 & 5 / 5 / 5 & 5 & 9 & 1 & 107 \\
+    \midrule
+    \texttt{scaled\_D2} & n/a & n/a & n/a & n/a & n/a & 2 & 63 \\
+    \texttt{scaled\_D6} & n/a & n/a & n/a & n/a & n/a & 6 & 61 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Integer Lineage from 211 to 208 Additions}
+
+A 5-term cross-block integer move on \texttt{lille} (modifying 0-based term indices 22, 40, 44, 47, and 52) produces \texttt{p52\_Z\_210}, dropping the $V$-layer cost from 69 to 67 while raising the $W$-layer cost from 94 to 95 (total 210, $\gamma = 107$). Two disjoint tensor-preserving integer flips (0-based indices) then reduce the $V$ layer by two more gates:
+\begin{enumerate}
+  \item Since $u_{34} = u_{54}$, replace $v_{34} \leftarrow v_{34} - v_{54}$ and $w_{54} \leftarrow w_{54} + w_{34}$. The added $u_{34} \otimes v_{54} \otimes w_{34}$ and subtracted $u_{54} \otimes v_{54} \otimes w_{34}$ cancel identically.
+  \item Since $w_{47} = w_{48}$, replace $u_{48} \leftarrow u_{48} + u_{47}$ and $v_{47} \leftarrow v_{47} - v_{48}$. The cross terms $u_{47} \otimes v_{48} \otimes w_{47}$ and $u_{47} \otimes v_{48} \otimes w_{48}$ cancel identically.
+\end{enumerate}
+The resulting 58-term scheme retains entries in $\{-1, 0, 1\}$ with 498 nonzeros ($161 + 173 + 164$, or 367 unshared additions). The three witnesses \texttt{slp\_208\_depth9}, \texttt{slp\_208\_depth6}, and \texttt{slp\_208\_depth5} share this exact \texttt{.brent} file byte for byte. Recompiling the $U$ and $V$ layers cuts full-path depth from 12 to 9 and max layer depth from 9 to 6 (\texttt{slp\_208\_depth6}), leaving only output 4 at layer depth 6.
+
+\subsection{Local 10-Register Output Rewrite}
+
+Using the 1-based output-layer register numbering of \texttt{slp\_208\_depth6} (where $p_1, \dots, p_{58}$ are the product inputs and $r_{59}, \dots, r_{153}$ are the 95 intermediate registers), define
+\begin{equation}
+  x = r_{94} = p_1 + p_{43}, \qquad y = r_{65} + (p_{31} - r_{75}), \qquad z = x - p_{44}.
+\end{equation}
+In \texttt{slp\_208\_depth6}, register $r_{95} = -r_{75} + x$, $r_{96} = p_{31} + r_{95}$, $r_{97} = r_{65} + r_{96} = y + x$, and $r_{98} = -p_{44} + x = z$. Output 4 adds $r_{97}$ and subtracts $r_{98}$, so $x$ cancels after passing through both branches. Routing $x$ to outputs 7 and 9 saves one gate in computing $y$ and spends it on $x - r_{83}$ for output 9.
+
+Table~\ref{tab:rewrite} displays the three affected output expressions. Replacing 10 gate definitions ($r_{95}, r_{96}, r_{97}, r_{98}, r_{114}, r_{115}, r_{116}, r_{117}, r_{127}, r_{132}$) and renumbering in dependency order produces \texttt{slp\_208\_depth5}:
+\begin{align*}
+  r'_{95} &= r_{94} - p_{44}, & r'_{96} &= p_{31} - r_{75}, & r'_{97} &= r'_{96} + r_{65}, & r'_{98} &= r_{94} - r_{83}, \\
+  r'_{114} &= p_{50} + p_{44}, & r'_{115} &= r'_{114} - r_{63}, & r'_{116} &= r'_{115} + r'_{97}, & r'_{117} &= r_{104} + r'_{116}, \\
+  r'_{127} &= r'_{95} + r_{126}, & r'_{132} &= r'_{97} + r'_{98}.
+\end{align*}
+The $U$ and $V$ programs do not change. Total output gates stay 95. Output 4 drops from local depth 6 to 5, output 9 drops from 5 to 4, and the remaining 13 local depths stay unchanged. All 15 per-output layer depths become $[5,5,4,5,5,4,4,5,4,4,4,4,5,5,4]$, and all 15 full-path arrival times remain $[8,9,6,9,8,6,7,8,8,7,7,7,8,8,7]$. The 15 output amplifications remain $[57,49,53,107,51,67,65,65,67,37,37,41,69,97,41]$, with maximum $\gamma = 107$ at output 4.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Parenthesizations and local output-layer depths before and after the 10-register rewrite. Full-path arrival times are identical across both programs.}
+  \label{tab:rewrite}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}rllccc@{}}
+    \toprule
+    Out & \texttt{slp\_208\_depth6} & \texttt{slp\_208\_depth5} & Old depth & New depth & Arrival \\
+    \midrule
+    4 & $(p_{50} + (-z - r_{63})) + ((y + x) + r_{104})$ & $r_{104} + (((p_{50} + p_{44}) - r_{63}) + y)$ & 6 & 5 & 9 \\
+    7 & $r_{71} + (z + r_{126})$ & $r_{71} + (z + r_{126})$ & 4 & 4 & 7 \\
+    9 & $-r_{83} + (y + x)$ & $y + (x - r_{83})$ & 5 & 4 & 8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Companion Small-Denominator Rational Scalings}
+
+Reversing the trace cycle of \texttt{lille} maps $(u_t, v_t, w_t)$ to $(w_t, v_t^\top, u_t)$ (keeping the stored output factor as $3 \times 5$). Diagonal rescaling with positive rationals $x \in \mathbb{Q}_{>0}^3$, $y \in \mathbb{Q}_{>0}^5$, $z \in \mathbb{Q}_{>0}^5$ acts by
+\begin{equation}
+  u'_t[i,j] = u_t[i,j]\, x_i / y_j, \qquad
+  v'_t[j,k] = v_t[j,k]\, y_j / z_k, \qquad
+  w'_t[i,k] = w_t[i,k]\, z_k / x_i,
+\end{equation}
+followed by per-term positive rescaling $(\alpha_t, \beta_t, \delta_t)$ with $\alpha_t \beta_t \delta_t = 1$ to control denominators via $p$-adic valuation balancing for primes $p \mid D$. Two verified instances achieve:
+\begin{itemize}
+  \item \texttt{scaled\_D2} ($D = 2$, denominators in $\{1, 2\}$, max entry magnitude 2): $x = (1, 1, 1)$, $y = (1, 1/2, 1, 1, 1/2)$, $z = (1, 1/2, 1, 1/2, 1)$, yielding $\gamma = 63$.
+  \item \texttt{scaled\_D6} ($D = 6$, denominators in $\{1, 2, 3, 6\}$, max entry magnitude 9): $x = (1, 1, 1)$, $y = (1, 2/3, 1, 2, 4/9)$, $z = (1, 4/9, 8/9, 4/9, 2/3)$, yielding $\gamma = 61$.
+\end{itemize}
+These two schemes use the reversed \texttt{lille} terms rather than the 208-addition terms, and we attach no SLP addition counts to them.
+
+\section{Tight Lower Bounds for the Fixed Output Map $W$}
+
+In this section, terms, outputs, and coordinates are 1-indexed. Let $w_i \in \{-1, 0, 1\}^{15}$ denote the $i$-th row of the output matrix $W$ of \texttt{slp\_208\_depth5}. Identify $v$ and $-v$ as the same projective direction.
+
+\begin{theorem}
+  \label{thm:fixed-w}
+  Treat the 58 products as independent inputs in the signed binary SLP model (copy, negation, and permutation free; each binary sum $\pm x \pm y$ costs 1).
+  \begin{enumerate}
+    \item Every signed binary SLP computing the output map $W$ requires at least $95$ binary gates.
+    \item Every signed binary SLP computing $W$ with exactly $95$ binary gates has depth at least $5$.
+  \end{enumerate}
+  The output layer of \texttt{slp\_208\_depth5} attains both bounds simultaneously.
+\end{theorem}
+
+The proof combines transposition \cite{bostan2003} with a finite cycle-elimination argument. Three independent checkers confirm every finite vector statement (Table~\ref{tab:finite}).
+
+\begin{lemma}[Transposition and extra-gate count]
+  \label{lem:transpose}
+  Let a dead-gate-free signed binary SLP for $W$ have $N$ binary gates. Its unsimplified formal transpose computes all 58 vectors $w_1, \dots, w_{58}$ from the 15 standard basis vectors using $N - 43$ binary gates, preserving reversed path reachability. Among those gates, $N - 89$ are \emph{extra gates} outside a fixed 46-element set of representatives.
+\end{lemma}
+
+\begin{proof}
+  Propagate 15 formal output variables backward from outputs to inputs. Each binary gate sends its received linear form (with signs) to both operands, creating $2N + 15$ contribution edges directed into $N + 58$ summation points (every product index $i \in \{1, \dots, 58\}$ has $w_i \neq 0$). Merging $d$ edges at a point requires $d - 1$ binary additions, so the transpose contains $(2N + 15) - (N + 58) = N - 43$ binary gates. Retaining all edges without algebraic cancellation guarantees that a path from input $i$ to output $c$ exists in the original circuit if and only if a path from basis vector $e_c$ to the gate computing $w_i$ exists in the transpose.
+
+  Inspecting $W$ shows that 12 indices $\{45, 46, 47, 48, 49, 50, 51, 52, 54, 56, 57, 58\}$ yield standard basis vectors up to sign, and the remaining 46 indices yield pairwise distinct non-unit projective directions. Designate one gate computing $\pm w_i$ as the representative for each non-unit index $i$. Let $F$ comprise the 15 basis vectors and these 46 representatives ($|F| = 61$). The remaining $(N - 43) - 46 = N - 89$ gates are called \emph{extra gates}, even if one computes the same vector as a representative.
+\end{proof}
+
+Assume for contradiction either (a) $N \le 94$, giving at most $e \le 5$ extra gates, or (b) $N = 95$ and depth at most 4, giving $e = 6$ extra gates.
+
+\begin{lemma}[Selected gates requiring extra operands]
+  \label{lem:selected}
+  In case~(a), select representatives $S = \{1, 2, 3, 4, 5, 6\}$ ($|S| = 6 > e$). In case~(b), let $H \in \{24, 26\}$ be whichever representative appears earlier in topological order in the transpose, and set $S = \{1, 2, 3, 4, 5, 6, H\}$ ($|S| = 7 > e$). Every gate in $S$ uses at least one extra gate as a direct operand.
+\end{lemma}
+
+\begin{proof}
+  Table~\ref{tab:finite} verifies that none of $w_1, \dots, w_6$ equals $\pm f_1 \pm f_2$ for any $f_1, f_2 \in F$ (allowing $f_1 = f_2$). Thus each of representatives $1, \dots, 6$ requires at least one extra operand.
+
+  In case~(b), unrolling output 4 into a binary tree of depth at most 4 yields at most $2^4 = 16$ leaves. Because $\sum_{i=1}^{58} |W_{i,4}| = 15$, any extra leaf beyond 15 would have to cancel against another leaf of opposite sign, requiring at least 17 leaves. Hence output 4 unrolls to exactly 15 leaves. Since $W_{24,4} = W_{26,4} = 0$, no path connects input 24 or 26 to output 4 in the original circuit, and by Lemma~\ref{lem:transpose} formal variable $e_4$ cannot reach representative 24 or 26 in the transpose.
+
+  Within $F$, the only signed two-element representations of $w_{24}$ are $\{19, 34\}$ (since $w_{24} = w_{19} - w_{34}$) and $\{26, 37\}$ (since $w_{24} = w_{26} - w_{37}$), and the only representation of $w_{26}$ is $\{24, 37\}$. By choice of $H$ as the earlier of $\{24, 26\}$, the representation using the other gate violates topological order. Both $w_{19}$ and $w_{34}$ have nonzero fourth coordinate, so using $\{19, 34\}$ would create a forbidden path from $e_4$ to $H$. Therefore $H$ also requires at least one extra operand.
+\end{proof}
+
+Form an undirected multigraph $G$ whose vertices are the $e$ extra gates plus one base vertex $0$. Each selected gate $s \in S$ contributes one edge labeled $w_s$: if both operands are extra, join them; if one operand is extra and one lies in $F$, join the extra vertex to $0$ and record the partner in $F$. Keep parallel edges, repeated operands, and endpoint signs. Every edge encodes a signed sum of its two endpoint vectors equaling $w_s$.
+
+\begin{lemma}[Cycle dichotomy]
+  \label{lem:cycles}
+  Let a set $S$ of at most 7 labeled gates satisfy $|S| > e$, with every gate in $S$ using at least one extra operand, over a dictionary $D$ of distinct projective directions. Suppose no signed sum of 1, 2, or 3 distinct labels in $S$ lies in $(2\mathbb{Z})^{15}$. Then $G$ contains either (i) a simple cycle through $0$ (including two parallel edges between $0$ and one extra vertex), (ii) a simple cycle avoiding $0$ whose signed label sum vanishes, or (iii) a simple cycle avoiding $0$ connected by a disjoint shortest path to $0$ whose combined label sum (with coefficients $\pm 1$ on the cycle and $\pm 2$ on the path) equals $2d$ for some $d \in D$.
+\end{lemma}
+
+\begin{proof}
+  Around any cycle avoiding $0$, every extra-gate variable appears twice, so the modulo-2 sum of edge labels along the cycle is $0 \pmod 2$. The parity assumption forces every such cycle to have length at least 4 (excluding self-loops and parallel-edge 2-cycles).
+
+  If the connected component containing $0$ were a tree, it would contain $k$ extra vertices and exactly $k$ edges. Because $|S| > e$, either the $0$-component contains a cycle, or some component avoiding $0$ has more edges than vertices.
+
+  In a simple cycle through $0$, eliminating intermediate extra variables expresses a signed sum of distinct cycle labels as $\pm d_1 \pm d_2$ for two vectors $d_1, d_2 \in D$ (case~(i)). In a simple cycle avoiding $0$, label each edge by the negation of the product of its two endpoint signs. Eliminating along the cycle cancels the starting variable if and only if the product of edge marks around the cycle is $+1$, giving case~(ii). Otherwise the product is $-1$ and elimination leaves twice the starting variable; if the cycle lies in the $0$-component, substituting along a shortest path to $0$ yields case~(iii). Finally, any component avoiding $0$ with more edges than vertices has at least two independent fundamental cycles. If both had edge-mark product $-1$, their symmetric difference would have product $+1$ and would decompose into edge-disjoint simple cycles of length at least 4. With at most 7 edges total, the symmetric difference is a single simple cycle, again giving case~(ii).
+\end{proof}
+
+\begin{proposition}[Exclusion of all relations]
+  \label{prop:exclude}
+  Neither case~(a) nor case~(b) can occur.
+\end{proposition}
+
+\begin{proof}
+  \emph{Stage 1.} For each $H \in \{24, 26\}$, enumerate all coefficient vectors $c \in \{0, \pm 1, \pm 2\}^7$ on labels $(1, 2, 3, 4, 5, 6, H)$ containing at least one entry in $\{\pm 1\}$. (Setting the coefficient of $H$ to 0 covers case~(a).) Check that no nonempty sum vanishes, no sum of at most 3 unit-coefficient labels is even modulo 2, and no combination with a $\pm 2$ coefficient equals $2f$ for any $f \in F$ (which checks case~(iii) of Lemma~\ref{lem:cycles}, and even more conservatively rules out repeated $f$ terms). For combinations in $\{0, \pm 1\}^7$, match against $\pm f_1 \pm f_2$ allowing $f_1 = f_2$.
+
+  Single-label matches were excluded by Lemma~\ref{lem:selected}. Two-label matches whose endpoints equal the same pair of labels cannot form a cycle in the transpose, because the later gate cannot be an operand of itself or of an earlier gate. Across all 156,250 first-stage vectors, the only remaining match (up to overall sign) is
+  \begin{equation}
+    w_1 - w_3 - w_4 + w_5 = -2 w_{23}.
+  \end{equation}
+  In coordinates,
+  \begin{align*}
+    w_1 &= (1,1,0,1,0,1,1,-1,1,0,0,1,-1,1,0), \\
+    w_3 &= (0,0,1,1,-1,0,0,0,1,-1,0,0,-1,0,1), \\
+    w_4 &= (1,0,0,0,1,1,0,-1,0,1,0,0,-1,0,1), \\
+    w_5 &= (0,-1,1,0,0,0,-1,0,0,0,0,1,-1,1,0), \\
+    w_{23} &= (0,0,0,0,0,0,0,0,0,0,0,-1,0,-1,1).
+  \end{align*}
+
+  Thus the cycle in case~(i) leaves $0$ and returns to $0$ through three distinct extra gates, with $w_{23}$ at both ends. Order its four edges along the cycle as a permutation $(a, b, c, d)$ of $(1, 3, 4, 5)$, and write $v_1 = w_1$, $v_3 = -w_3$, $v_4 = -w_4$, $v_5 = w_5$. Eliminating the three internal extra gates and fixing overall sign forces both endpoints to carry sign $-1$ and determines the three extra directions:
+  \begin{equation}
+    q_0 = w_{23} + v_a, \qquad q_1 = q_0 + v_b, \qquad q_2 = q_1 + v_c = -w_{23} - v_d.
+  \end{equation}
+
+  \emph{Stage 2.} Extend $F$ to $F' = F \cup \{q_0, q_1, q_2\}$. For each of the 24 permutations of $(1, 3, 4, 5)$, the finite check verifies that $q_0, q_1, q_2$ are pairwise distinct and lie outside $F$, so $|F'| = 64$. Now reselect $S' = \{2, 6, q_0\}$ in case~(a) and $S' = \{2, 6, q_0, H\}$ in case~(b). Because $q_0, q_1, q_2$ consume three of the original extra gates, at most $e' = e - 3$ extra gates remain, so $|S'| > e'$ continues to hold ($3 > 2$ or $4 > 3$).
+
+  In $F'$, labels 2 and 6 have no two-element representation, and $H$ has only the representations from Lemma~\ref{lem:selected}. For $q_0$, the only two-element representations in $F'$ are $\{a, 23\}$ and $\{b, q_1\}$; however, representatives $a$ and $b$ already use $q_0$ as a direct operand in the cycle, so neither can generate $q_0$ without creating a cycle in the transpose DAG. Hence every gate in $S'$ uses at least one remaining extra gate. Over all $24 \times 2 = 48$ extended tables (30,000 vectors), the finite check rejects every zero sum, every parity violation, every $\pm 2$ path relation, and every non-tautological cycle relation. By Lemma~\ref{lem:cycles}, no valid circuit exists in either case.
+\end{proof}
+
+\paragraph{Proof of Theorem~\ref{thm:fixed-w}.}
+Proposition~\ref{prop:exclude} rules out both case~(a) ($N \le 94$) and case~(b) ($N = 95$, depth $\le 4$). \qed
+
+\paragraph{Triple independent finite verification.}
+Three separate programs verify all 50 tables in Proposition~\ref{prop:exclude}: \texttt{incidence.cpp} enumerates over 15-element integer arrays; \texttt{radix.cpp} packs all 15 signed coordinates in base 256 inside signed 128-bit integers (\texttt{\_\_int128}) and probes from the right-hand sides; and \texttt{cuts.py} checks the same relations using Python integer tuples. Original entries lie in $\{-1, 0, 1\}$, and every added vector $q_0, q_1, q_2$ has coordinate magnitude at most 4. Every difference tested by \texttt{radix.cpp} has coordinate magnitude at most $2 \cdot 7 \cdot 4 + 2 \cdot 4 = 64 < 128$, preventing cross-byte carry overflow. Table~\ref{tab:finite} records the exact counts (including both overall signs) matched across all three checkers.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Exact finite-relation counts matched identically across \texttt{incidence.cpp}, \texttt{radix.cpp}, and \texttt{cuts.py}.}
+  \label{tab:finite}
+  \small
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Quantity & Count \\
+    \midrule
+    Relation tables ($2 + 24 \times 2$) & 50 \\
+    Maximum coefficient vector length & 7 \\
+    Candidate vectors ($2 \cdot 5^7 + 48 \cdot 5^4$) & 186,250 \\
+    Vectors with at least one $\pm 1$ entry & 177,988 \\
+    Two-label tautology matches & 1,320 \\
+    Anchor $H$ direct-representation matches & 150 \\
+    Neighbor $q_0$ representation matches & 192 \\
+    First-stage four-edge exception matches & 4 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Unrolled Binary-Tree Capacity Bounds}
+
+In a binary addition tree finishing at time $T$, a leaf available at time $t$ occupies at least $2^t$ units of capacity, because $2^a + 2^b \le 2^{1 + \max(a,b)}$ at every internal merge. Unrolling any shared register DAG preserves this lower bound: each input $r$ contributes at least $|W_{r,c}|$ leaves to output $c$, giving
+\begin{equation}
+  t_W(c) \ge \left\lceil \log_2 \sum_{r=1}^{58} |W_{r,c}|\, 2^{t_r} \right\rceil.
+\end{equation}
+\begingroup\emergencystretch=2em
+Setting $t_r = 0$ yields single-layer floors of $[3, 4, 4]$ for $(U, V, W)$. Setting $t_r = \lceil \log_2 \max(\|u_r\|_1, \|v_r\|_1) \rceil$ gives the fixed-58-term full-path capacity loads
+\[
+  [52, 46, 30, 86, 50, 44, 36, 46, 60, 30, 28, 32, 54, 64, 32],
+\]
+peaking at 86 for output 4 and forcing full-path depth at least $\lceil \log_2 86 \rceil = 7$ regardless of how the $U$ and $V$ layers are synthesized. Substituting the actual arrival times of the scheduled $U$ and $V$ layers in \texttt{slp\_208\_depth5} yields loads\par
+\endgroup
+\[
+  [120, 130, 50, 170, 134, 60, 84, 86, 96, 78, 56, 44, 86, 108, 52],
+\]
+peaking at 170 for output 4 and forcing full-path depth at least $\lceil \log_2 170 \rceil = 8$. Our achieved full-path depth is 9 (1 above the scheduled-input tree bound). Reaching full-path depth 7 requires changing the input programs $U$ and $V$, or changing the 58-term decomposition itself.
+
+\section{Verification Architecture and Negative Controls}
+
+The companion archive contains pure-source Python 3 (standard library only) and C++17 verifiers executed under an isolated environment (\texttt{env -i}) with a single CPU thread. Running \texttt{verify\_all.py} performs six checks:
+\begin{enumerate}
+  \item Source hygiene scan confirming ASCII text, no symlinks, no binaries or caches, file sizes at most 2~MiB, and no embedded emails, host paths, or private IP addresses.
+  \item Fresh compilation of \texttt{evaluate.cpp}, \texttt{incidence.cpp}, and \texttt{radix.cpp} with \texttt{g++ -std=c++17 -O1}.
+  \item Exact verification of all seven witnesses via \texttt{cold.py}, the independent sparse tensor contractor \texttt{verify\_brent.py} (checking all 5,625 entries), the compiled modular matrix-unit evaluator \texttt{evaluate.cpp} (deterministic prime-product bound exceeding the cleared-denominator residual), and direct execution of all 375 matrix-unit pairs by \texttt{scalar.py} for the five integer SLPs.
+  \item Exact checks of rational scaling provenance from \texttt{lille} for \texttt{scaled\_D2} and \texttt{scaled\_D6}, exact 2-step integer lineage from \texttt{p52\_Z\_210} to the 208-addition witnesses, byte-identical \texttt{.brent} files across the three 208-addition witnesses, exact 10-register synthesis of \texttt{slp\_208\_depth5} from \texttt{slp\_208\_depth6}, and binary-tree capacity bounds.
+  \item Triple independent verification of Table~\ref{tab:finite} via \texttt{incidence.cpp}, \texttt{radix.cpp}, and \texttt{cuts.py}.
+  \item Destructive negative controls: 34 perturbations must each fail with the expected rejection reason. These cover dropped terms, altered dimensions, fractional coefficients, negated factors in $U/V/W$, swapped $V$ factors, reversed output signs (checked in both symbolic contraction and unit-matrix execution), zero/forward/negative-forward/boolean/floating register references, ternary instructions, undercounted billing, dead gates, rejecting \texttt{slp\_208\_depth6} under the depth-5 cap, mismatched LCM denominator, and three $W$-entry perturbations (path relation, output-4 support, and forbidden ancestor) each tested across \texttt{incidence.cpp}, \texttt{radix.cpp}, and \texttt{cuts.py}, plus Brent mismatch checks in \texttt{verify\_brent.py} and \texttt{evaluate.cpp}.
+\end{enumerate}
+
+The main remaining limitation is the absence of a machine-checked Lean proof of Theorem~\ref{thm:fixed-w} and of the 5,625 tensor identities. All verification in this release rests on independent Python and C++17 implementations plus destructive controls. Extending the search to total additions below 208, testing output depth 4 with 96 or more gates, and benchmarking compiled SIMD or scalar kernels remain open tasks.
+
+\begin{thebibliography}{99}
+
+\bibitem{strassen1969}
+V.~Strassen,
+Gaussian elimination is not optimal,
+\textit{Numerische Mathematik} \textbf{13}(4), 354--356 (1969).
+\url{https://doi.org/10.1007/BF02165411}
+
+\bibitem{brent1970}
+R.~P.~Brent,
+Algorithms for matrix multiplication,
+Technical Report STAN-CS-70-157, Stanford University (1970).
+\url{https://doi.org/10.21236/ad0705509}
+
+\bibitem{bini1980}
+D.~Bini and G.~Lotti,
+Stability of fast algorithms for matrix multiplication,
+\textit{Numerische Mathematik} \textbf{36}(1), 63--72 (1980).
+\url{https://doi.org/10.1007/BF01395989}
+
+\bibitem{burgisser1997}
+P.~B\"urgisser, M.~Clausen, and M.~A.~Shokrollahi,
+\textit{Algebraic Complexity Theory},
+Grundlehren der mathematischen Wissenschaften, Springer (1997).
+\url{https://doi.org/10.1007/978-3-662-03338-8}
+
+\bibitem{bostan2003}
+A.~Bostan, G.~Lecerf, and \'E.~Schost,
+Tellegen's principle into practice,
+in \textit{Proceedings of the 2003 International Symposium on Symbolic and Algebraic Computation (ISSAC 2003)}, pp.~37--44 (2003).
+\url{https://doi.org/10.1145/860854.860870}
+
+\bibitem{boyar2010}
+J.~Boyar and R.~Peralta,
+A new combinational logic minimization technique with applications to cryptology,
+in \textit{Lecture Notes in Computer Science}, Springer, pp.~178--189 (2010).
+\url{https://doi.org/10.1007/978-3-642-13193-6_16}
+
+\bibitem{ballard2016}
+G.~Ballard, A.~R.~Benson, A.~Druinsky, B.~Lipshitz, and O.~Schwartz,
+Improving the numerical stability of fast matrix multiplication,
+\textit{SIAM Journal on Matrix Analysis and Applications} \textbf{37}(4), 1382--1418 (2016).
+\url{https://doi.org/10.1137/15M1032168}
+
+\bibitem{beniamini2019}
+G.~Beniamini and O.~Schwartz,
+Faster matrix multiplication via sparse decomposition,
+in \textit{Proceedings of the 31st ACM Symposium on Parallelism in Algorithms and Architectures (SPAA 2019)}, pp.~11--22 (2019).
+\url{https://doi.org/10.1145/3323165.3323188}
+
+\bibitem{karstadt2020}
+E.~Karstadt and O.~Schwartz,
+Matrix multiplication, a little faster,
+\textit{Journal of the ACM} \textbf{67}(1), 1--31 (2020).
+\url{https://doi.org/10.1145/3364504}
+
+\bibitem{sedoglavic2021}
+A.~Sedoglavic and A.~V.~Smirnov,
+The tensor rank of $5 \times 5$ matrices multiplication is bounded by 98 and its border rank by 89,
+arXiv:2101.12568v2 (2021).
+\url{https://arxiv.org/abs/2101.12568}
+
+\bibitem{sedoglavic_catalog}
+A.~Sedoglavic,
+Catalogue of fast matrix multiplication algorithms,
+Universit\'e de Lille, \url{https://fmm.univ-lille.fr/} (accessed December 2026).
+
+\bibitem{fawzi2022}
+A.~Fawzi, M.~Balog, A.~Huang, T.~Hubert, B.~Romera-Paredes, M.~Barekatain, A.~Novikov, F.~J.~R.~Ruiz, J.~Schrittwieser, G.~Swirszcz, D.~Silver, D.~Hassabis, and P.~Kohli,
+Discovering faster matrix multiplication algorithms with reinforcement learning,
+\textit{Nature} \textbf{610}(7930), 47--53 (2022).
+\url{https://doi.org/10.1038/s41586-022-05172-4}
+
+\bibitem{kauers2023}
+M.~Kauers and J.~Moosbauer,
+Flip graphs for matrix multiplication,
+in \textit{Proceedings of the 2023 International Symposium on Symbolic and Algebraic Computation (ISSAC 2023)}, pp.~381--388 (2023).
+\url{https://doi.org/10.1145/3597066.3597120}
+
+\bibitem{arai2024}
+Y.~Arai, Y.~Ichikawa, and K.~Hukushima,
+Adaptive flip graph algorithm for matrix multiplication,
+in \textit{Proceedings of the 2024 International Symposium on Symbolic and Algebraic Computation (ISSAC 2024)}, pp.~292--298 (2024).
+\url{https://doi.org/10.1145/3666000.3669701}
+
+\bibitem{dumas2024}
+J.-G.~Dumas, C.~Pernet, and A.~Sedoglavic,
+Strassen's algorithm is not optimally accurate,
+in \textit{Proceedings of the 2024 International Symposium on Symbolic and Algebraic Computation (ISSAC 2024)}, pp.~254--263 (2024).
+\url{https://doi.org/10.1145/3666000.3669697}
+
+\bibitem{moosbauer2025}
+J.~Moosbauer and M.~Poole,
+Flip graphs with symmetry and new matrix multiplication schemes,
+in \textit{Proceedings of the 2025 International Symposium on Symbolic and Algebraic Computation (ISSAC 2025)}, pp.~233--239 (2025).
+\url{https://doi.org/10.1145/3747199.3747566}
+
+\bibitem{novikov2025}
+A.~Novikov, N.~V\~u, M.~Eisenberger, E.~Dupont, P.-S.~Huang, A.~Z.~Wagner, S.~Shirobokov, B.~Kozlovskii, F.~J.~R.~Ruiz, A.~Mehrabian, M.~P.~Kumar, A.~See, S.~Chaudhuri, G.~Holland, A.~Davies, S.~Nowozin, P.~Kohli, and M.~Balog,
+AlphaEvolve: A coding agent for scientific and algorithmic discovery,
+arXiv:2506.13131v1 (2025).
+\url{https://arxiv.org/abs/2506.13131}
+
+\end{thebibliography}
+
+\end{document}

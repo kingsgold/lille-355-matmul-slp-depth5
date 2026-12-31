@@ -1,8 +1,0 @@
-{
-  "url": "https://fmm.univ-lille.fr/4x5x5.html",
-  "utc": "2026-12-27T17:40:13.959739+00:00",
-  "extract": [
-    "Description of fast matrix multiplication algorithm: ⟨4×5×5:76⟩",
-    "The algorithm ⟨4×5×5:76⟩ is taken from: Alhussein Fawzi, Matej Balog, Aja Huang, Thomas Hubert, Bernardino Romera-Paredes, Mohammadamin Barekatain, Alexander Novikov, Francisco J.R. Ruiz, Julian Schrittwieser, Grzegorz Swirszcz, David Silver, Demis Hassabis, and Pushmeet Kohli. Discovering faster matrix multiplication algorithms with reinforcement learning. Nature , 610(7930):47--53, October 2022. [ DOI | http ]"
-  ]
-}

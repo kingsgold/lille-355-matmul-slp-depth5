@@ -1,8 +1,0 @@
-{
-  "url": "https://fmm.univ-lille.fr/3x5x5.html",
-  "utc": "2026-12-27T17:40:11.296420+00:00",
-  "extract": [
-    "Description of fast matrix multiplication algorithm: ⟨3×5×5:58⟩",
-    "The algorithm ⟨3×5×5:58⟩ is taken from: Alexandre Sedoglavic and Alexey Vladimirovich Smirnov. The tensor rank of 5×5 matrices multiplication is bounded by 98 and its border rank by 89. Technical Report 2101.12568, arXiv, January 2021."
-  ]
-}
